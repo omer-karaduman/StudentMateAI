@@ -1,6 +1,7 @@
 package com.burak.openai.controller;
 
 import com.burak.openai.model.QuizResponse;
+import com.burak.openai.model.QuizSettings;
 import com.burak.openai.model.AnswerEvaluation;
 import com.burak.openai.rag.UserDocumentRetriever;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,14 +35,13 @@ public class QuizController {
 	
 	@PostMapping("/generate-structured")
 	public ResponseEntity<String> generateStructuredQuiz(@RequestBody Map<String, Object> request) {
+		// Parse quiz settings
+		QuizSettings settings = parseQuizSettings(request);
 		String username = (String) request.getOrDefault("username", "burak");
-		Integer questionCount = (Integer) request.getOrDefault("questionCount", 5);
-		String difficulty = (String) request.getOrDefault("difficulty", "orta");
 		
 		System.out.println("=== SPECIALIZED QUIZ GENERATION ===");
 		System.out.println("Username: " + username);
-		System.out.println("Question Count: " + questionCount);
-		System.out.println("Difficulty: " + difficulty);
+		System.out.println("Quiz Settings: " + settings);
 		
 		try {
 			// Set current username for retriever
@@ -70,51 +70,40 @@ public class QuizController {
 			// PHASE 2: Quiz generation with specialized quiz client
 			System.out.println("Phase 2: Generating quiz with quizChatClient...");
 			
-			// Token optimizasyonu için content'i kısalt
-			String truncatedContent = documentContent.length() > 1500 ?
-				documentContent.substring(0, 1500) + "..." : documentContent;
+			// Token optimizasyonu için content'i daha fazla kısalt
+			String truncatedContent = documentContent.length() > 800 ?
+				documentContent.substring(0, 800) + "..." : documentContent;
 			
 			String optimizedQuizPrompt = String.format("""
-				Create %d mixed quiz questions at %s difficulty level from the following document content.
+				Create %d quiz questions (%d multiple choice, %d written) at %s difficulty from this content:
 				
-				DOCUMENT CONTENT:
 				%s
 				
-				QUESTION TYPES:
-				- First %d questions: Multiple choice ("type": "multiple_choice")
-				- Last %d questions: Written answer ("type": "written")
+				RULES:
+				1. Multiple choice: 4 options (A,B,C,D), set "type":"multiple_choice"
+				2. Written: no options (null), set "type":"written" 
+				3. Return JSON only
 				
-				QUALITY RULES:
-				1. Questions must test SPECIFIC information from the document
-				2. Each question should be detailed and explanatory
-				3. Correct answer must definitely be mentioned in the document
-				4. For written questions, set options to null
-				5. Return in JSON format
-				
-				MULTIPLE CHOICE EXAMPLE:
+				EXAMPLE:
 				{
-				  "question": "What is the detailed question about the concept mentioned in the document?",
-				  "options": {
-				    "A": "Correct option",
-				    "B": "Wrong but logical option",
-				    "C": "Another wrong option",
-				    "D": "Final wrong option"
-				  },
-				  "answer": "A",
-				  "type": "multiple_choice"
+				  "questions": [
+				    {
+				      "question": "What is...?",
+				      "options": {"A": "opt1", "B": "opt2", "C": "opt3", "D": "opt4"},
+				      "answer": "A",
+				      "type": "multiple_choice"
+				    },
+				    {
+				      "question": "Explain...",
+				      "options": null,
+				      "answer": "Expected answer",
+				      "type": "written"
+				    }
+				  ]
 				}
-				
-				WRITTEN QUESTION EXAMPLE:
-				{
-				  "question": "Explain the important topic mentioned in the document?",
-				  "options": null,
-				  "answer": "The correct explanation from the document",
-				  "type": "written"
-				}
-				
-				Create %d questions. Return only JSON.
-				""", questionCount, difficulty, truncatedContent, questionCount - 2, 2, questionCount);
-			
+				""", settings.totalQuestions(), settings.multipleChoiceCount(), 
+				     settings.writtenCount(), settings.difficulty(), truncatedContent);
+
 			// Quiz client ile structured output
 			QuizResponse quizResponse = quizChatClient.prompt()
 				.user(optimizedQuizPrompt)
@@ -127,7 +116,7 @@ public class QuizController {
 				return ResponseEntity.ok(jsonResponse);
 			} else {
 				System.out.println("Empty quiz response, trying fallback...");
-				return generateFallbackQuiz(username, questionCount, difficulty, truncatedContent);
+				return generateFallbackQuiz(username, settings.totalQuestions(), settings.difficulty(), truncatedContent);
 			}
 			
 		} catch (Exception e) {
@@ -137,7 +126,7 @@ public class QuizController {
 			e.printStackTrace();
 			
 			// Fallback approach
-			return generateEmergencyFallbackQuiz(username, questionCount);
+			return generateEmergencyFallbackQuiz(username, settings.totalQuestions());
 		} finally {
 			UserDocumentRetriever.clearCurrentUsername();
 		}
@@ -188,9 +177,11 @@ public class QuizController {
 	 */
 	private ResponseEntity<String> generateEmergencyFallbackQuiz(String username, int questionCount) {
 		System.out.println("=== EMERGENCY FALLBACK QUIZ ===");
+		System.out.println("Creating emergency fallback with " + questionCount + " questions");
 		
 		StringBuilder questions = new StringBuilder();
-		for (int i = 1; i <= Math.min(questionCount, 3); i++) {
+		// BUG FIX: Math.min kaldırıldı - artık istenen sayıda soru oluşturacak
+		for (int i = 1; i <= questionCount; i++) {
 			if (i > 1) questions.append(",");
 			questions.append(String.format("""
 				{
@@ -201,7 +192,8 @@ public class QuizController {
 				    "C": "Different information from this document", 
 				    "D": "Additional information from this document"
 				  },
-				  "answer": "A"
+				  "answer": "A",
+				  "type": "multiple_choice"
 				}
 				""", i));
 		}
@@ -314,5 +306,85 @@ public class QuizController {
 		} finally {
 			UserDocumentRetriever.clearCurrentUsername();
 		}
+	}
+	
+	/**
+	 * Parse quiz settings from request parameters
+	 */
+	private QuizSettings parseQuizSettings(Map<String, Object> request) {
+		try {
+			System.out.println("=== PARSING QUIZ SETTINGS ===");
+			System.out.println("Request keys: " + request.keySet());
+			System.out.println("Full request: " + request);
+			
+			// Check if settings object is provided
+			@SuppressWarnings("unchecked")
+			Map<String, Object> settingsMap = (Map<String, Object>) request.get("quizSettings");
+			
+			if (settingsMap != null) {
+				System.out.println("Settings map found: " + settingsMap);
+				
+				// Safe integer parsing - handle both Integer and String values
+				int totalQuestions = parseIntValue(settingsMap.get("totalQuestions"), 5);
+				int multipleChoiceCount = parseIntValue(settingsMap.get("multipleChoiceCount"), 3);
+				int writtenCount = parseIntValue(settingsMap.get("writtenCount"), 2);
+				String difficulty = (String) settingsMap.getOrDefault("difficulty", "medium");
+				
+				System.out.println("Raw parsed values - Total: " + totalQuestions + 
+								   ", MC: " + multipleChoiceCount + 
+								   ", Written: " + writtenCount + 
+								   ", Difficulty: " + difficulty);
+				
+				// Create and validate settings
+				QuizSettings rawSettings = new QuizSettings(totalQuestions, multipleChoiceCount, writtenCount, difficulty);
+				QuizSettings validatedSettings = rawSettings.validate();
+				
+				System.out.println("Validated settings: " + validatedSettings);
+				
+				return validatedSettings;
+			}
+			
+			// Fallback to individual parameters (backward compatibility)
+			Object questionCountObj = request.get("questionCount");
+			String difficulty = (String) request.getOrDefault("difficulty", "medium");
+			
+			if (questionCountObj != null) {
+				int questionCount = parseIntValue(questionCountObj, 5);
+				System.out.println("Using fallback with questionCount: " + questionCount + ", difficulty: " + difficulty);
+				return QuizSettings.withTotalQuestions(questionCount, difficulty);
+			}
+			
+			// Return default settings
+			System.out.println("Using default settings");
+			return QuizSettings.defaultSettings();
+			
+		} catch (Exception e) {
+			System.err.println("Error parsing quiz settings: " + e.getMessage());
+			e.printStackTrace();
+			return QuizSettings.defaultSettings();
+		}
+	}
+	
+	/**
+	 * Helper method to safely parse integer values from Object (can be Integer or String)
+	 */
+	private int parseIntValue(Object value, int defaultValue) {
+		if (value == null) return defaultValue;
+		
+		if (value instanceof Integer) {
+			return (Integer) value;
+		} else if (value instanceof String) {
+			try {
+				return Integer.parseInt((String) value);
+			} catch (NumberFormatException e) {
+				System.err.println("Cannot parse string value to int: " + value);
+				return defaultValue;
+			}
+		} else if (value instanceof Number) {
+			return ((Number) value).intValue();
+		}
+		
+		System.err.println("Unknown value type for int parsing: " + value.getClass());
+		return defaultValue;
 	}
 }

@@ -41,7 +41,7 @@ export const chatService = {
         }
     },
 
-    // Ana quiz generation method - structured output kullanır
+        // Ana quiz generation method - structured output kullanır
     generateQuizRAG: async (username = 'burak', questionCount = 5, difficulty = 'orta') => {
         try {
             console.log('Calling structured quiz API with:', { username, questionCount, difficulty });
@@ -55,8 +55,46 @@ export const chatService = {
             console.log('Structured quiz API response:', response.data);
             return response.data;
         } catch (error) {
-            console.error('Quiz RAG generation error:', error);
-            throw error;
+            console.error('Structured quiz error:', error);
+            console.log('Falling back to regular quiz generation...');
+            
+            // Fallback to regular quiz generation
+            const fallbackResponse = await api.post('/quiz/generate', {
+                username: username,
+                questionCount: questionCount,
+                difficulty: difficulty
+            });
+
+            console.log('Fallback quiz API response:', fallbackResponse.data);
+            return fallbackResponse.data;
+        }
+    },
+
+    // NEW: Quiz generation with custom settings
+    generateQuizRAGWithSettings: async (username = 'burak', quizSettings) => {
+        try {
+            console.log('Calling structured quiz API with settings:', { username, quizSettings });
+
+            const response = await api.post('/quiz/generate-structured', {
+                username: username,
+                quizSettings: quizSettings
+            });
+
+            console.log('Structured quiz API response:', response.data);
+            return response.data;
+        } catch (error) {
+            console.error('Structured quiz with settings error:', error);
+            console.log('Falling back to regular quiz generation...');
+            
+            // Fallback to regular quiz generation with settings
+            const fallbackResponse = await api.post('/quiz/generate', {
+                username: username,
+                questionCount: quizSettings.totalQuestions,
+                difficulty: quizSettings.difficulty
+            });
+
+            console.log('Fallback quiz API response:', fallbackResponse.data);
+            return fallbackResponse.data;
         }
     },
 

@@ -2,7 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { chatService } from '../services/api';
 
 const QuizInterface = ({ document, onBack, onStartOver }) => {
-    const [isGenerating, setIsGenerating] = useState(true);
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [showSettings, setShowSettings] = useState(true);
+    const [quizSettings, setQuizSettings] = useState({
+        totalQuestions: 5,
+        multipleChoiceCount: 3,
+        writtenCount: 2,
+        difficulty: 'medium'
+    });
     const [questions, setQuestions] = useState([]);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [selectedAnswers, setSelectedAnswers] = useState({});
@@ -14,15 +21,16 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
     const [writtenEvaluations, setWrittenEvaluations] = useState({});
 
     useEffect(() => {
-        generateQuiz();
+        // Quiz will be generated when user clicks start quiz button
     }, []);
 
     const generateQuiz = async () => {
         setIsGenerating(true);
+        setShowSettings(false);
         try {
-            console.log('Starting quiz generation...');
+            console.log('Starting quiz generation with settings:', quizSettings);
 
-            const response = await chatService.generateQuizRAG('burak', 5, 'orta');
+            const response = await chatService.generateQuizRAGWithSettings('burak', quizSettings);
             console.log('Raw API response:', response);
 
             try {
@@ -108,6 +116,295 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
             originalOptions: { A: "Re-upload the document", B: "Refresh the page", C: "Try a different document", D: "Get support" }
         }
     ];
+
+    const handleSettingsChange = (field, value) => {
+        const newValue = parseInt(value) || value;
+        let newSettings = { ...quizSettings };
+        
+        if (field === 'totalQuestions') {
+            // Toplam soru sayısı değiştiğinde oranları koru
+            const total = newValue;
+            const currentTotal = newSettings.multipleChoiceCount + newSettings.writtenCount;
+            
+            if (currentTotal > 0) {
+                const mcRatio = newSettings.multipleChoiceCount / currentTotal;
+                newSettings.totalQuestions = total;
+                newSettings.multipleChoiceCount = Math.round(total * mcRatio);
+                newSettings.writtenCount = total - newSettings.multipleChoiceCount;
+            } else {
+                // İlk kez ayarlanıyorsa default dağılım
+                newSettings.totalQuestions = total;
+                newSettings.multipleChoiceCount = Math.floor(total * 0.6); // %60 çoktan seçmeli
+                newSettings.writtenCount = total - newSettings.multipleChoiceCount;
+            }
+        } else if (field === 'multipleChoiceCount') {
+            // Çoktan seçmeli soru sayısı değiştiğinde yazılı soruları ayarla
+            const mcCount = Math.min(newValue, newSettings.totalQuestions);
+            newSettings.multipleChoiceCount = mcCount;
+            newSettings.writtenCount = newSettings.totalQuestions - mcCount;
+        } else if (field === 'writtenCount') {
+            // Yazılı soru sayısı değiştiğinde çoktan seçmeli soruları ayarla
+            const writtenCount = Math.min(newValue, newSettings.totalQuestions);
+            newSettings.writtenCount = writtenCount;
+            newSettings.multipleChoiceCount = newSettings.totalQuestions - writtenCount;
+        } else {
+            // Zorluk seviyesi gibi diğer alanlar
+            newSettings[field] = newValue;
+        }
+        
+        setQuizSettings(newSettings);
+    };
+
+    const startQuiz = () => {
+        generateQuiz();
+    };
+
+    const resetToSettings = () => {
+        setShowSettings(true);
+        setQuestions([]);
+        setCurrentQuestionIndex(0);
+        setSelectedAnswers({});
+        setWrittenAnswers({});
+        setShowResults(false);
+        setQuizResult(null);
+        setMistakeAnalysis(null);
+        setWrittenEvaluations({});
+    };
+
+    const renderQuizSettings = () => (
+        <div className="min-h-screen flex items-center justify-center p-6 relative page-enter">
+            {/* Animated Background Elements - Same as LandingPage */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl animate-pulse"></div>
+                <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-violet-500/10 rounded-full blur-3xl animate-pulse" style={{animationDelay: '2s'}}></div>
+            </div>
+
+            <div className="text-center max-w-2xl mx-auto relative z-10">
+                {/* Header */}
+                <div className="mb-8 content-animate">
+                    <div className="w-16 h-16 mx-auto mb-4 glass-effect rounded-full flex items-center justify-center neon-glow">
+                        <svg className="w-8 h-8 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+                    <h1 className="text-4xl font-bold gradient-text mb-2">Quiz Settings</h1>
+                    <p className="text-lg text-indigo-200/80">Customize your quiz experience</p>
+                </div>
+
+                {/* Settings Card */}
+                <div className="card neon-glow p-8 mb-8 content-animate">
+                    <div className="space-y-8">
+                        {/* Total Questions */}
+                        <div>
+                            <label className="block text-lg font-medium text-indigo-200 mb-3">
+                                Total Questions: <span className="text-purple-300 font-bold">{quizSettings.totalQuestions}</span>
+                            </label>
+                            <input
+                                type="range"
+                                min="3"
+                                max="15"
+                                value={quizSettings.totalQuestions}
+                                onChange={(e) => handleSettingsChange('totalQuestions', e.target.value)}
+                                className="w-full h-4 bg-gradient-to-r from-purple-900/40 to-pink-900/40 rounded-lg appearance-none cursor-pointer slider"
+                                style={{
+                                    background: `linear-gradient(to right, 
+                                        #7c3aed 0%, 
+                                        #7c3aed ${(quizSettings.totalQuestions - 3) / 12 * 100}%, 
+                                        rgba(139, 92, 246, 0.2) ${(quizSettings.totalQuestions - 3) / 12 * 100}%, 
+                                        rgba(139, 92, 246, 0.2) 100%)`
+                                }}
+                            />
+                            <div className="flex justify-between text-sm text-purple-300/70 mt-2">
+                                <span>3</span>
+                                <span>15</span>
+                            </div>
+                        </div>
+
+                        {/* Question Distribution */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label className="block text-base font-medium text-indigo-200 mb-3">
+                                    Multiple Choice: <span className="text-cyan-300 font-bold">{quizSettings.multipleChoiceCount}</span>
+                                </label>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max={quizSettings.totalQuestions}
+                                    value={quizSettings.multipleChoiceCount}
+                                    onChange={(e) => handleSettingsChange('multipleChoiceCount', e.target.value)}
+                                    className="w-full h-4 rounded-lg appearance-none cursor-pointer slider"
+                                    style={{
+                                        background: `linear-gradient(to right, 
+                                            #06b6d4 0%, 
+                                            #06b6d4 ${quizSettings.multipleChoiceCount / quizSettings.totalQuestions * 100}%, 
+                                            rgba(6, 182, 212, 0.2) ${quizSettings.multipleChoiceCount / quizSettings.totalQuestions * 100}%, 
+                                            rgba(6, 182, 212, 0.2) 100%)`
+                                    }}
+                                />
+                            </div>
+                            
+                            <div>
+                                <label className="block text-base font-medium text-indigo-200 mb-3">
+                                    Written Questions: <span className="text-emerald-300 font-bold">{quizSettings.writtenCount}</span>
+                                </label>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max={quizSettings.totalQuestions}
+                                    value={quizSettings.writtenCount}
+                                    onChange={(e) => handleSettingsChange('writtenCount', e.target.value)}
+                                    className="w-full h-4 rounded-lg appearance-none cursor-pointer slider"
+                                    style={{
+                                        background: `linear-gradient(to right, 
+                                            #10b981 0%, 
+                                            #10b981 ${quizSettings.writtenCount / quizSettings.totalQuestions * 100}%, 
+                                            rgba(16, 185, 129, 0.2) ${quizSettings.writtenCount / quizSettings.totalQuestions * 100}%, 
+                                            rgba(16, 185, 129, 0.2) 100%)`
+                                    }}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Difficulty Level */}
+                        <div>
+                            <label className="block text-lg font-medium text-indigo-200 mb-4">
+                                Difficulty Level
+                            </label>
+                            <div className="grid grid-cols-3 gap-4">
+                                <button
+                                    onClick={() => handleSettingsChange('difficulty', 'easy')}
+                                    className={`py-4 px-4 rounded-xl font-medium transition-all duration-300 flex flex-col items-center space-y-2 ${
+                                        quizSettings.difficulty === 'easy'
+                                            ? 'bg-gradient-to-br from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30 scale-105'
+                                            : 'glass-effect text-green-300 hover:bg-green-600/20 hover:text-white hover:scale-105'
+                                    }`}
+                                >
+                                    <div className="text-2xl">🌱</div>
+                                    <span>Easy</span>
+                                </button>
+                                <button
+                                    onClick={() => handleSettingsChange('difficulty', 'medium')}
+                                    className={`py-4 px-4 rounded-xl font-medium transition-all duration-300 flex flex-col items-center space-y-2 ${
+                                        quizSettings.difficulty === 'medium'
+                                            ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/30 scale-105'
+                                            : 'glass-effect text-amber-300 hover:bg-amber-600/20 hover:text-white hover:scale-105'
+                                    }`}
+                                >
+                                    <div className="text-2xl">⚡</div>
+                                    <span>Medium</span>
+                                </button>
+                                <button
+                                    onClick={() => handleSettingsChange('difficulty', 'hard')}
+                                    className={`py-4 px-4 rounded-xl font-medium transition-all duration-300 flex flex-col items-center space-y-2 ${
+                                        quizSettings.difficulty === 'hard'
+                                            ? 'bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30 scale-105'
+                                            : 'glass-effect text-red-300 hover:bg-red-600/20 hover:text-white hover:scale-105'
+                                    }`}
+                                >
+                                    <div className="text-2xl">🔥</div>
+                                    <span>Hard</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Summary */}
+                        <div className="glass-effect rounded-lg p-6">
+                            <h3 className="text-lg font-semibold text-indigo-200 mb-4 flex items-center">
+                                <div className="mr-3 p-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 rounded-lg">
+                                    <svg className="w-5 h-5 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                                    </svg>
+                                </div>
+                                Quiz Summary
+                            </h3>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div className="flex items-center space-x-3">
+                                    <div className="p-2 bg-gradient-to-r from-purple-500/20 to-indigo-500/20 rounded-lg">
+                                        <svg className="w-6 h-6 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div className="text-indigo-300 font-medium">Total Questions</div>
+                                        <div className="text-indigo-100 text-lg font-bold">{quizSettings.totalQuestions}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center space-x-3">
+                                    <div className={`p-2 rounded-lg ${
+                                        quizSettings.difficulty === 'easy' ? 'bg-gradient-to-r from-green-500/20 to-emerald-500/20' :
+                                        quizSettings.difficulty === 'medium' ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/20' :
+                                        'bg-gradient-to-r from-red-500/20 to-rose-500/20'
+                                    }`}>
+                                        <svg className={`w-6 h-6 ${
+                                            quizSettings.difficulty === 'easy' ? 'text-green-300' :
+                                            quizSettings.difficulty === 'medium' ? 'text-amber-300' :
+                                            'text-red-300'
+                                        }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div className="text-indigo-300 font-medium">Difficulty</div>
+                                        <div className={`text-lg font-bold capitalize ${
+                                            quizSettings.difficulty === 'easy' ? 'text-green-200' :
+                                            quizSettings.difficulty === 'medium' ? 'text-amber-200' :
+                                            'text-red-200'
+                                        }`}>{quizSettings.difficulty}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center space-x-3">
+                                    <div className="p-2 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 rounded-lg">
+                                        <svg className="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div className="text-cyan-300 font-medium">Multiple Choice</div>
+                                        <div className="text-cyan-100 text-lg font-bold">{quizSettings.multipleChoiceCount}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center space-x-3">
+                                    <div className="p-2 bg-gradient-to-r from-emerald-500/20 to-green-500/20 rounded-lg">
+                                        <svg className="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div className="text-emerald-300 font-medium">Written</div>
+                                        <div className="text-emerald-100 text-lg font-bold">{quizSettings.writtenCount}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex gap-4 content-animate">
+                    <button
+                        onClick={onBack}
+                        className="flex-1 py-4 px-6 glass-effect text-indigo-200 rounded-lg hover:bg-indigo-600/20 transition-all duration-300 font-medium flex items-center justify-center space-x-2"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span>Back</span>
+                    </button>
+                    <button
+                        onClick={startQuiz}
+                        className="flex-1 py-4 px-6 btn-primary font-medium flex items-center justify-center space-x-2"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                        <span>Start Quiz</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
 
     const handleAnswerSelect = (optionIndex) => {
         setSelectedAnswers({
@@ -308,6 +605,13 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
                                 </svg>
                                 New Quiz
                             </button>
+                            <button onClick={resetToSettings} className="btn-secondary">
+                                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                Quiz Settings
+                            </button>
                             <button onClick={onBack} className="btn-secondary">
                                 Go Back
                             </button>
@@ -383,6 +687,10 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
     }).length;
     
     const allQuestionsAnswered = answeredQuestions === questions.length;
+
+    if (showSettings) {
+        return renderQuizSettings();
+    }
 
     return (
         <div className="min-h-screen flex flex-col">
