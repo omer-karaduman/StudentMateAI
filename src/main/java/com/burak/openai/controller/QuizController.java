@@ -3,6 +3,10 @@ package com.burak.openai.controller;
 import com.burak.openai.model.QuizResponse;
 import com.burak.openai.model.QuizSettings;
 import com.burak.openai.model.AnswerEvaluation;
+import com.burak.openai.model.QuizResultRequest;
+import com.burak.openai.model.QuizResultResponse;
+import com.burak.openai.model.QuizMistakeAnalysis;
+import com.burak.openai.model.WrongAnswer;
 import com.burak.openai.rag.UserDocumentRetriever;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
@@ -12,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/quiz")
@@ -386,5 +392,153 @@ public class QuizController {
 		
 		System.err.println("Unknown value type for int parsing: " + value.getClass());
 		return defaultValue;
+	}
+	
+	// ==================== QUIZ EVALUATION ENDPOINTS ====================
+	
+	@PostMapping("/evaluate")
+	public ResponseEntity<QuizResultResponse> evaluateQuiz(@RequestBody QuizResultRequest request) {
+		try {
+			List<WrongAnswer> wrongAnswers = new ArrayList<>();
+			
+			// Identify wrong answers
+			for (int i = 0; i < request.getQuestions().size(); i++) {
+				var question = request.getQuestions().get(i);
+				Integer studentAnswer = request.getAnswers().get(i);
+				
+				if (studentAnswer == null || !studentAnswer.equals(question.getCorrectAnswer())) {
+					WrongAnswer wrongAnswer = new WrongAnswer(
+						i + 1, // questionNumber (1-based)
+						question.getQuestion(),
+						getAnswerText(question.getOptions(), question.getCorrectAnswer()),
+						studentAnswer != null ? getAnswerText(question.getOptions(), studentAnswer) : "Not answered"
+					);
+					wrongAnswers.add(wrongAnswer);
+				}
+			}
+			
+			// Calculate correct answer count
+			int correctCount = request.getQuestions().size() - wrongAnswers.size();
+			
+			QuizResultResponse response = new QuizResultResponse(
+				request.getQuestions().size(),
+				correctCount,
+				wrongAnswers.size(),
+				wrongAnswers
+			);
+			
+			return ResponseEntity.ok(response);
+			
+		} catch (Exception e) {
+			System.err.println("Quiz evaluation error: " + e.getMessage());
+			e.printStackTrace();
+			return ResponseEntity.internalServerError().build();
+		}
+	}
+	
+	@PostMapping("/analyzeMistakes")
+	public ResponseEntity<QuizMistakeAnalysis> analyzeMistakes(@RequestBody Map<String, Object> request) {
+		try {
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> wrongAnswers = (List<Map<String, Object>>) request.get("wrongAnswers");
+			String username = (String) request.getOrDefault("username", "burak");
+			
+			if (wrongAnswers == null || wrongAnswers.isEmpty()) {
+				return ResponseEntity.ok(new QuizMistakeAnalysis(
+					"🎉 **Congratulations!** You answered all questions correctly. Excellent performance! Keep up the great work!"
+				));
+			}
+			
+			// Set current username for retriever
+			UserDocumentRetriever.setCurrentUsername(username);
+			
+			// Create clean, structured analysis prompt
+			String formattedWrongAnswers = formatWrongAnswersForAnalysis(wrongAnswers);
+			
+			StringBuilder promptBuilder = new StringBuilder();
+			promptBuilder.append("You are an expert educational tutor providing personalized quiz analysis.\n\n");
+			
+			promptBuilder.append("STUDENT'S INCORRECT ANSWERS:\n");
+			promptBuilder.append(formattedWrongAnswers);
+			promptBuilder.append("\n\n");
+			
+			promptBuilder.append("ANALYSIS REQUIREMENTS:\n\n");
+			promptBuilder.append("For EACH incorrect answer, provide a detailed analysis with the following structure:\n\n");
+			
+			promptBuilder.append("QUESTION-BY-QUESTION ANALYSIS:\n\n");
+			for (int i = 0; i < wrongAnswers.size(); i++) {
+				int questionNum = (Integer) wrongAnswers.get(i).get("questionNumber");
+				promptBuilder.append("Question ").append(questionNum).append(" Analysis:\n");
+				promptBuilder.append("• Concept Tested: [What specific topic/concept is this question assessing?]\n");
+				promptBuilder.append("• Mistake Analysis: [Why did the student likely choose the wrong answer?]\n");
+				promptBuilder.append("• Knowledge Gap: [What understanding is missing?]\n");
+				promptBuilder.append("• Learning Focus: [Specific content to review from the document]\n");
+				promptBuilder.append("• Study Strategy: [How to approach learning this concept]\n\n");
+			}
+			
+			promptBuilder.append("OVERALL ASSESSMENT:\n\n");
+			promptBuilder.append("• Common Patterns: [Identify recurring themes in mistakes]\n");
+			promptBuilder.append("• Priority Topics: [Most important areas to review immediately]\n");
+			promptBuilder.append("• Document Sections: [Specific sections/pages to re-read]\n");
+			promptBuilder.append("• Action Plan: [5 concrete next steps for improvement]\n\n");
+			
+			promptBuilder.append("MOTIVATIONAL CONCLUSION:\n");
+			promptBuilder.append("• Acknowledge strengths and progress\n");
+			promptBuilder.append("• Provide encouraging, confidence-building advice\n");
+			promptBuilder.append("• Emphasize learning opportunities from mistakes\n\n");
+			
+			promptBuilder.append("FORMAT INSTRUCTIONS:\n");
+			promptBuilder.append("- Use clear bullet points (•) for all lists\n");
+			promptBuilder.append("- Keep formatting simple and clean\n");
+			promptBuilder.append("- Make each section distinct and easy to read\n");
+			promptBuilder.append("- Be specific and actionable in all recommendations\n");
+			promptBuilder.append("- Use encouraging but precise language");
+			
+			String analysis = quizChatClient.prompt()
+				.user(promptBuilder.toString())
+				.call()
+				.content();
+			
+			return ResponseEntity.ok(new QuizMistakeAnalysis(analysis));
+			
+		} catch (Exception e) {
+			System.err.println("Mistake analysis error: " + e.getMessage());
+			e.printStackTrace();
+			return ResponseEntity.internalServerError()
+				.body(new QuizMistakeAnalysis("An error occurred during analysis. Please try again."));
+		} finally {
+			UserDocumentRetriever.clearCurrentUsername();
+		}
+	}
+	
+	private String getAnswerText(Map<String, String> options, int answerIndex) {
+		String[] keys = {"A", "B", "C", "D"};
+		if (answerIndex >= 0 && answerIndex < keys.length) {
+			String key = keys[answerIndex];
+			return key + ") " + options.get(key);
+		}
+		return "Unknown answer";
+	}
+	
+	/**
+	 * Helper method to format wrong answers for better analysis
+	 */
+	private String formatWrongAnswersForAnalysis(List<Map<String, Object>> wrongAnswers) {
+		StringBuilder formatted = new StringBuilder();
+		
+		for (int i = 0; i < wrongAnswers.size(); i++) {
+			Map<String, Object> wrongAnswer = wrongAnswers.get(i);
+			
+			formatted.append("Question ").append(wrongAnswer.get("questionNumber")).append(":\n");
+			formatted.append("• Question: ").append(wrongAnswer.get("questionText")).append("\n");
+			formatted.append("• Correct Answer: ").append(wrongAnswer.get("correctAnswer")).append("\n");
+			formatted.append("• Student's Answer: ").append(wrongAnswer.get("studentAnswer")).append("\n");
+			
+			if (i < wrongAnswers.size() - 1) {
+				formatted.append("\n");
+			}
+		}
+		
+		return formatted.toString();
 	}
 }

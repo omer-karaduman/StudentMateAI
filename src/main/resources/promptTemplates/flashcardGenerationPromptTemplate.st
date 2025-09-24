@@ -10,6 +10,7 @@ FLASHCARD RULES:
 4. Determine flashcard type based on user request (formula, word-meaning, question-answer, etc.)
 5. All information must be taken from the document - do not use general knowledge
 6. Keep it short and suitable for learning
+7. IMPORTANT: Generate ALL flashcard content in ENGLISH language only
 
 FLASHCARD TYPE EXAMPLES:
 

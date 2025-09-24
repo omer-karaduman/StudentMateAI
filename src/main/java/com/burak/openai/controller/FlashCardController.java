@@ -1,4 +1,3 @@
-// src/main/java/com/burak/openai/controller/FlashCardController.java
 package com.burak.openai.controller;
 
 import com.burak.openai.model.FlashCardRequest;
@@ -38,15 +37,16 @@ public class FlashCardController {
 		
 		if (userMessage == null || userMessage.trim().isEmpty()) {
 			return ResponseEntity.badRequest()
-				.body("{\"error\": \"Mesaj boş olamaz. Lütfen ne tür flashcard istediğinizi belirtin.\"}");
+				.body("{\"error\": \"Message cannot be empty. Please specify what type of flashcard you want.\"}");
 		}
 		
 		try {
 			// Set current username for retriever
 			UserDocumentRetriever.setCurrentUsername(username);
 			
-			// İlk olarak doküman içeriğini alalım
-			String contentQuery = "Bu dokümanda hangi konular, kavramlar, formüller, tanımlar ve önemli bilgiler var? Mümkün olduğunce detaylı listele.";
+			// First, let's get the document content
+					String contentQuery = "What topics, concepts, formulas, definitions and important information are in this document? "
+				+ "Please list in detail all important points suitable for creating flash cards.";
 			
 			String documentContent = chatClient.prompt()
 				.user(contentQuery)
@@ -55,59 +55,59 @@ public class FlashCardController {
 			
 			System.out.println("Document content length: " + documentContent.length());
 			
-			// Eğer doküman içeriği bulunamadıysa
+			// If document content is not found
 			if (documentContent.length() < 100 ||
 				documentContent.contains("Bu sorunun cevabı") ||
 				documentContent.contains("I don't know") ||
 				documentContent.toLowerCase().contains("bulunmuyor")) {
 				
 				System.out.println("ERROR: No valid document content found");
-				return ResponseEntity.ok("{\"error\": \"Doküman içeriği bulunamadı. Lütfen önce bir doküman yükleyin.\"}");
+				return ResponseEntity.ok("{\"error\": \"Document content not found. Please upload a document first.\"}");
 			}
 			
 			// FlashCard generation prompt
 			String flashCardPrompt = String.format("""
-                Yüklenen doküman içeriğinden %d adet FlashCard oluştur. Kullanıcı talebi: "%s"
+                Create %d FlashCards from the uploaded document content. User request: "%s"
                 
-                DOKÜMAN İÇERİĞİ:
+                DOCUMENT CONTENT:
                 %s
                 
-                FLASHCARD KURALLARI:
-                1. Her flashcard'ın "front" (ön yüz) ve "back" (arka yüz) kısmı olmalı
-                2. Front kısmı: Soru, kavram, formül adı veya terim olacak
-                3. Back kısmı: Açıklama, tanım, formül veya cevap olacak
-                4. Kullanıcının talebine göre flashcard tipini belirle (formül, kelime-anlam, soru-cevap vs.)
-                5. Tüm bilgiler dokümandan alınmalı - genel bilgi kullanma
-                6. Kısa ve öğrenmeye uygun olmalı
+                FLASHCARD RULES:
+                1. Each flashcard must have "front" (front side) and "back" (back side) parts
+                2. Front part: Question, concept, formula name or term
+                3. Back part: Explanation, definition, formula or answer
+                4. Determine flashcard type according to user request (formula, word-meaning, question-answer etc.)
+                5. All information must be taken from the document - do not use general knowledge
+                6. Should be short and suitable for learning
                 
-                FLASHCARD TİP ÖRNEKLERİ:
+                FLASHCARD TYPE EXAMPLES:
                 
-                FORMÜL TİPİ:
-                - Front: "Güç Formülü"
-                - Back: "P = V × I (Güç = Gerilim × Akım)"
+                FORMULA TYPE:
+                - Front: "Power Formula"
+                - Back: "P = V × I (Power = Voltage × Current)"
                 
-                KELİME-ANLAM TİPİ:
-                - Front: "Prokaryot"
-                - Back: "Çekirdeği olmayan, genetik materyali sitoplazmada serbest bulunan hücre tipi"
+                WORD-MEANING TYPE:
+                - Front: "Prokaryote"
+                - Back: "Cell type without nucleus, with genetic material freely located in cytoplasm"
                 
-                SORU-CEVAP TİPİ:
-                - Front: "Fotosentez nerede gerçekleşir?"
-                - Back: "Bitkilerin kloroplastlarında gerçekleşir"
+                QUESTION-ANSWER TYPE:
+                - Front: "Where does photosynthesis occur?"
+                - Back: "It occurs in the chloroplasts of plants"
                 
-                TARİH TİPİ:
+                HISTORY TYPE:
                 - Front: "1453"
-                - Back: "İstanbul'un fethedildiği yıl"
+                - Back: "The year Constantinople was conquered"
                 
-                Kullanıcı talebine uygun %d adet flashcard oluştur ve JSON formatında döndür.
+                Create %d flashcards suitable for user request and return in JSON format.
                 """, cardCount, userMessage, documentContent, cardCount);
 			
 			System.out.println("Generating flashcards...");
 			
-			// Structured output ile flashcard oluştur
+			// Create flashcard with structured output
 			FlashCardResponse flashCardResponse = chatClient.prompt()
 				.options(ChatOptions.builder()
 					.temperature(0.3)
-					.model("gpt-4o-mini")
+					.model("gpt-3.5-turbo")
 					.build())
 				.user(flashCardPrompt)
 				.call()
@@ -115,7 +115,7 @@ public class FlashCardController {
 			
 			System.out.println("FlashCards generated successfully with " + flashCardResponse.flashcards().size() + " cards");
 			
-			// JSON'a çevir ve döndür
+			// Convert to JSON and return
 			String jsonResponse = objectMapper.writeValueAsString(flashCardResponse);
 			System.out.println("Final JSON length: " + jsonResponse.length());
 			
@@ -125,7 +125,7 @@ public class FlashCardController {
 			System.err.println("=== FLASHCARD GENERATION ERROR ===");
 			e.printStackTrace();
 			return ResponseEntity.internalServerError()
-				.body("{\"error\": \"FlashCard oluşturulurken hata: " + e.getMessage() + "\"}");
+				.body("{\"error\": \"Error creating FlashCard: " + e.getMessage() + "\"}");
 		} finally {
 			UserDocumentRetriever.clearCurrentUsername();
 		}

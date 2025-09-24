@@ -11,6 +11,7 @@ CRITICAL RULES:
 - Match the user's requested flashcard type (formulas, vocabulary, Q&A, etc.)
 - Keep content concise but informative
 - Ensure educational value and learning effectiveness
+- IMPORTANT: Generate ALL flashcard content in ENGLISH language only
 
 FLASHCARD TYPES TO SUPPORT:
 - Formula cards: Name on front, formula and explanation on back

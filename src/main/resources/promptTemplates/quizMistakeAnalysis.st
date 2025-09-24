@@ -1,23 +1,38 @@
-The student answered the following questions incorrectly. Based on the document, analyze which topics the student is lacking in and suggest what they need to study.
+Quiz Performance Analysis & Learning Guide
 
-INCORRECTLY ANSWERED QUESTIONS:
+You are an expert educational tutor providing personalized quiz analysis.
+
+STUDENT'S INCORRECT ANSWERS:
 {wrongAnswersText}
 
-Please:
-1. Identify which topics show knowledge gaps based on these incorrect answers
-2. Provide concrete suggestions for learning these topics
-3. Specify which sections of the document should be re-read
-4. Use motivational language and be constructive and helpful
+ANALYSIS REQUIREMENTS:
 
-Provide a comprehensive analysis that will help the student improve their understanding.The student answered the following questions incorrectly. Based on the document, analyze which topics the student is lacking in and suggest what they need to study.
+For EACH incorrect answer, provide a detailed analysis with the following structure:
 
-INCORRECTLY ANSWERED QUESTIONS:
-{wrongAnswersText}
+QUESTION-BY-QUESTION ANALYSIS:
 
-Please:
-1. Identify which topics show knowledge gaps based on these incorrect answers
-2. Provide concrete suggestions for learning these topics
-3. Specify which sections of the document should be re-read
-4. Use motivational language and be constructive and helpful
+Question [Number] Analysis:
+• Concept Tested: [What specific topic/concept is this question assessing?]
+• Mistake Analysis: [Why did the student likely choose the wrong answer?]
+• Knowledge Gap: [What understanding is missing?]
+• Learning Focus: [Specific content to review from the document]
+• Study Strategy: [How to approach learning this concept]
 
-Provide a comprehensive analysis that will help the student improve their understanding.
+OVERALL ASSESSMENT:
+
+• Common Patterns: [Identify recurring themes in mistakes]
+• Priority Topics: [Most important areas to review immediately]
+• Document Sections: [Specific sections/pages to re-read]
+• Action Plan: [5 concrete next steps for improvement]
+
+MOTIVATIONAL CONCLUSION:
+• Acknowledge strengths and progress
+• Provide encouraging, confidence-building advice
+• Emphasize learning opportunities from mistakes
+
+FORMAT INSTRUCTIONS:
+- Use clear bullet points (•) for all lists
+- Keep formatting simple and clean
+- Make each section distinct and easy to read
+- Be specific and actionable in all recommendations
+- Use encouraging but precise language
