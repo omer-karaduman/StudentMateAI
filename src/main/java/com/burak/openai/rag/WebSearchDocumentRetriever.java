@@ -26,10 +26,9 @@ public class WebSearchDocumentRetriever implements DocumentRetriever {
 	private final int resultLimit;
 	private final RestClient restClient;
 	
-	public WebSearchDocumentRetriever(RestClient.Builder clientBuilder, int resultLimit) {
+	public WebSearchDocumentRetriever(RestClient.Builder clientBuilder, int resultLimit, String apiKey) {
 		Assert.notNull(clientBuilder, "clientBuilder cannot be null");
-		String apiKey = System.getenv(TAVILY_API_KEY);
-		Assert.hasText(apiKey, "Environment variable " + TAVILY_API_KEY + " must be set");
+		Assert.hasText(apiKey, "Tavily API key must be provided");
 		this.restClient = clientBuilder
 			.baseUrl(TAVILY_BASE_URL)
 			.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
@@ -92,6 +91,7 @@ public class WebSearchDocumentRetriever implements DocumentRetriever {
 	public static class Builder {
 		private RestClient.Builder clientBuilder;
 		private int resultLimit = DEFAULT_RESULT_LIMIT;
+		private String apiKey;
 		
 		private Builder() {}
 		
@@ -108,8 +108,16 @@ public class WebSearchDocumentRetriever implements DocumentRetriever {
 			return this;
 		}
 		
+		public Builder apiKey(String apiKey) {
+			this.apiKey = apiKey;
+			return this;
+		}
+		
 		public WebSearchDocumentRetriever build() {
-			return new WebSearchDocumentRetriever(clientBuilder, resultLimit);
+			if (apiKey == null) {
+				apiKey = System.getenv(TAVILY_API_KEY);
+			}
+			return new WebSearchDocumentRetriever(clientBuilder, resultLimit, apiKey);
 		}
 	}
 }

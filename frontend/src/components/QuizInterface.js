@@ -436,7 +436,12 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
         setIsAnalyzing(true);
 
         try {
-            // Evaluate written questions
+            console.log('=== QUIZ EVALUATION STARTED ===');
+            console.log('Questions:', questions);
+            console.log('Selected Answers:', selectedAnswers);
+            console.log('Written Answers:', writtenAnswers);
+
+            // Step 1: Evaluate written questions first
             const evaluations = {};
             for (let i = 0; i < questions.length; i++) {
                 const question = questions[i];
@@ -453,19 +458,126 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
             }
             setWrittenEvaluations(evaluations);
 
-            // Calculate general results
-            const result = calculateMixedResults(evaluations);
+            // Step 2: Try AI-powered evaluation for all questions
+            let result;
+            let aiEvaluationSuccess = false;
+            
+            try {
+                const aiResult = await chatService.evaluateQuiz(questions, selectedAnswers, 'burak');
+                console.log('AI Evaluation result:', aiResult);
+
+                // Format AI result to match our structure
+                const formattedResult = {
+                    score: aiResult.correctAnswers || 0,
+                    totalQuestions: aiResult.totalQuestions || questions.length,
+                    percentage: aiResult.totalQuestions ? Math.round((aiResult.correctAnswers / aiResult.totalQuestions) * 100) : 0,
+                    wrongAnswers: aiResult.wrongAnswersList || []
+                };
+
+                // Merge with written evaluations
+                result = mergeEvaluationResults(formattedResult, evaluations);
+                aiEvaluationSuccess = true;
+                console.log('AI evaluation successful:', result);
+            } catch (aiError) {
+                console.warn('AI evaluation failed, falling back to manual calculation:', aiError);
+                result = calculateMixedResults(evaluations);
+            }
+
             setQuizResult(result);
             setShowResults(true);
 
+            // Step 3: AI Analysis for mistakes (if any wrong answers)
+            if (result.wrongAnswers && result.wrongAnswers.length > 0) {
+                console.log('=== MISTAKE ANALYSIS STARTED ===');
+                console.log('Wrong answers for analysis:', result.wrongAnswers);
+
+                try {
+                    const analysis = await chatService.analyzeMistakes(result.wrongAnswers, 'burak');
+                    console.log('Analysis result:', analysis);
+                    setMistakeAnalysis(analysis);
+                } catch (analysisError) {
+                    console.error('Mistake analysis failed:', analysisError);
+                    setMistakeAnalysis("Analiz sırasında bir sorun oluştu, ancak sonuçlarınızı görüntüleyebilirsiniz.");
+                }
+            } else {
+                console.log('No wrong answers, setting success message');
+                setMistakeAnalysis("Tebrikler! Tüm soruları doğru yanıtladınız. Harika bir performans sergiledınız!");
+            }
+
         } catch (error) {
-            console.error('Quiz evaluation error:', error);
-            const manualResult = calculateMixedResults({});
+            console.error('Quiz evaluation failed:', error);
+
+            // Fallback - manual calculation
+            const evaluations = {}; // Empty evaluations for fallback
+            const manualResult = calculateMixedResults(evaluations);
+            console.log('Using manual result:', manualResult);
             setQuizResult(manualResult);
             setShowResults(true);
+
+            // Manual analysis for fallback
+            if (manualResult.wrongAnswers.length > 0) {
+                setMistakeAnalysis("Quiz değerlendirme hizmeti geçici olarak kullanılamıyor. Yanlış cevaplarınızı yukarıda görüntüleyebilirsiniz.");
+            } else {
+                setMistakeAnalysis("Tebrikler! Tüm soruları doğru yanıtladınız!");
+            }
         } finally {
             setIsAnalyzing(false);
         }
+    };
+
+    // Merge AI evaluation results with written evaluations
+    const mergeEvaluationResults = (aiResult, writtenEvals) => {
+        // Start with AI result base
+        let mergedResult = { ...aiResult };
+        
+        // Add written question results
+        let writtenScore = 0;
+        let writtenTotal = 0;
+        const additionalWrongAnswers = [];
+
+        questions.forEach((question, index) => {
+            if (question.type === 'written') {
+                const evaluation = writtenEvals[index];
+                if (evaluation) {
+                    writtenScore += evaluation.score;
+                    writtenTotal += 100;
+                    
+                    if (!evaluation.isCorrect) {
+                        additionalWrongAnswers.push({
+                            questionNumber: index + 1,
+                            questionText: question.question,
+                            userAnswer: evaluation.userAnswer,
+                            correctAnswer: evaluation.correctAnswer,
+                            explanation: evaluation.feedback,
+                            type: 'written'
+                        });
+                    }
+                }
+            }
+        });
+
+        // Combine scores if we have written questions
+        if (writtenTotal > 0) {
+            const writtenPercentage = Math.round((writtenScore / writtenTotal) * 100);
+            const multipleChoiceCount = questions.filter(q => q.type !== 'written').length;
+            const writtenCount = questions.filter(q => q.type === 'written').length;
+            
+            // Weighted average of multiple choice and written scores
+            if (multipleChoiceCount > 0) {
+                const mcWeight = multipleChoiceCount / questions.length;
+                const writtenWeight = writtenCount / questions.length;
+                mergedResult.percentage = Math.round(
+                    (mergedResult.percentage * mcWeight) + (writtenPercentage * writtenWeight)
+                );
+            } else {
+                mergedResult.percentage = writtenPercentage;
+            }
+        }
+
+        // Merge wrong answers
+        mergedResult.wrongAnswers = [...(mergedResult.wrongAnswers || []), ...additionalWrongAnswers];
+
+        return mergedResult;
     };
 
     const calculateMixedResults = (writtenEvals) => {
@@ -625,28 +737,35 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
                                 <svg className="w-5 h-5 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                Incorrect Answers
+                                Yanlış Cevaplanan Sorular
                             </h3>
                             <div className="space-y-4">
                                 {quizResult.wrongAnswers.map((mistake, index) => (
                                     <div key={index} className="glass-effect p-4 rounded-xl border border-red-400/30">
-                                        <div className="flex items-center mb-2">
-                                            <p className="font-medium text-indigo-100 flex-1">{mistake.question}</p>
+                                        <div className="mb-2">
+                                            <span className="text-sm text-red-300 font-medium">
+                                                Soru {mistake.questionNumber || (index + 1)}:
+                                            </span>
+                                            <p className="font-medium text-indigo-100 mt-1">
+                                                {mistake.questionText || mistake.question}
+                                            </p>
                                             {mistake.type === 'written' && (
-                                                <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full">
-                                                    Written Question - {mistake.score}/100 points
+                                                <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full mt-2 inline-block">
+                                                    Açık Uçlu Soru - {mistake.score || 0}/100 puan
                                                 </span>
                                             )}
                                         </div>
                                         <div className="text-sm space-y-1">
                                             <p className="text-red-300">
-                                                <span className="font-medium">Your answer:</span> {mistake.userAnswer}
+                                                <span className="font-medium">Sizin Cevabınız:</span> {mistake.userAnswer || mistake.studentAnswer}
                                             </p>
                                             <p className="text-green-300">
-                                                <span className="font-medium">Correct answer:</span> {mistake.correctAnswer}
+                                                <span className="font-medium">Doğru Cevap:</span> {mistake.correctAnswer}
                                             </p>
                                             {mistake.explanation && (
-                                                <p className="text-indigo-300 mt-2">{mistake.explanation}</p>
+                                                <p className="text-indigo-300 mt-2 italic">
+                                                    <span className="font-medium">Açıklama:</span> {mistake.explanation}
+                                                </p>
                                             )}
                                         </div>
                                     </div>
@@ -655,17 +774,31 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
                         </div>
                     )}
 
+                    {/* Loading state for AI analysis */}
+                    {isAnalyzing && (
+                        <div className="card p-6 mb-8 text-center">
+                            <div className="flex items-center justify-center space-x-3">
+                                <div className="w-6 h-6 border-2 border-blue-400/30 border-t-blue-400 rounded-full animate-spin"></div>
+                                <span className="text-indigo-200">AI performansınızı analiz ediyor...</span>
+                            </div>
+                        </div>
+                    )}
+
                     {/* AI Analysis */}
                     {mistakeAnalysis && (
-                        <div className="card p-6">
+                        <div className="card p-6 mb-8">
                             <h3 className="text-xl font-semibold text-indigo-100 mb-4 flex items-center">
                                 <svg className="w-5 h-5 mr-2 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                                 </svg>
-                                AI Analysis
+                                AI Performans Analizi
                             </h3>
-                            <div className="glass-effect p-4 rounded-xl border border-blue-400/30">
-                                <p className="text-indigo-200 leading-relaxed">{mistakeAnalysis}</p>
+                            <div className="glass-effect p-6 rounded-xl border border-blue-400/30 bg-gradient-to-r from-blue-900/20 to-indigo-900/20">
+                                <div className="prose prose-invert max-w-none">
+                                    <div className="text-indigo-200 leading-relaxed whitespace-pre-line">
+                                        {mistakeAnalysis}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     )}

@@ -7,6 +7,7 @@ import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
@@ -16,15 +17,22 @@ import java.util.List;
 @Configuration
 public class WebSearchRAGChatClientConfig {
 	
+	@Bean
+	public WebSearchDocumentRetriever webSearchDocumentRetriever(
+			RestClient.Builder restClientBuilder, 
+			@Value("${tavily.search.api-key}") String tavilyApiKey) {
+		return new WebSearchDocumentRetriever(restClientBuilder, 5, tavilyApiKey);
+	}
+	
 	@Bean("webSearchRAGChatClient")
 	public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
-	                             ChatMemory chatMemory, RestClient.Builder restClientBuilder) {
+	                             ChatMemory chatMemory, 
+	                             WebSearchDocumentRetriever webSearchDocumentRetriever) {
 		Advisor loggerAdvisor = new SimpleLoggerAdvisor();
 		Advisor tokenUsageAdvisor = new TokenUsageAuditAdvisor();
 		Advisor memoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).build();
 		var webSearchRAGAdvisor = RetrievalAugmentationAdvisor.builder()
-			.documentRetriever(WebSearchDocumentRetriever.builder()
-				.restClientBuilder(restClientBuilder).maxResults(5).build())
+			.documentRetriever(webSearchDocumentRetriever)
 			.build();
 		return chatClientBuilder
 			.defaultAdvisors(List.of(loggerAdvisor, memoryAdvisor, tokenUsageAdvisor,

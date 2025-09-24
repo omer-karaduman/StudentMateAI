@@ -150,6 +150,42 @@ export const chatService = {
             console.error('FlashCard generation error:', error);
             throw error;
         }
+    },
+
+    // AI Analysis Methods (from Burak's repo)
+    evaluateQuiz: async (questions, selectedAnswers, username = 'burak') => {
+        try {
+            console.log('Evaluating quiz with AI analysis:', { questions, selectedAnswers, username });
+            
+            const response = await api.post('/quiz-result/evaluate', {
+                questions,
+                selectedAnswers,
+                username
+            });
+            
+            console.log('Quiz evaluation response:', response.data);
+            return response.data;
+        } catch (error) {
+            console.error('Quiz evaluation error:', error);
+            throw error;
+        }
+    },
+
+    analyzeMistakes: async (wrongAnswers, username = 'burak') => {
+        try {
+            console.log('Analyzing mistakes with AI:', { wrongAnswers, username });
+            
+            const response = await api.post('/quiz-result/analyze-mistakes', {
+                wrongAnswers,
+                username
+            });
+            
+            console.log('Mistake analysis response:', response.data);
+            return response.data;
+        } catch (error) {
+            console.error('Mistake analysis error:', error);
+            throw error;
+        }
     }
 };
 
