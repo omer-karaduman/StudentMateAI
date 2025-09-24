@@ -31,6 +31,11 @@ public class DocumentService {
 			log.info("Uploading document for user: {}, filename: {}, size: {} bytes",
 				username, file.getOriginalFilename(), file.getSize());
 			
+			// Check if file is empty
+			if (file.isEmpty() || file.getSize() == 0) {
+				throw new IllegalArgumentException("File is empty or has no content");
+			}
+			
 			// Generate unique document ID
 			String documentId = UUID.randomUUID().toString();
 			
@@ -88,7 +93,7 @@ public class DocumentService {
 			log.info("Text splitting resulted in {} chunks", splitDocuments.size());
 			
 			// Log each chunk (for debugging)
-			for (int i = 0; i < Math.min(5, splitDocuments.size()); i++) {
+			for (int i = 0; i < splitDocuments.size(); i++) {
 				Document chunk = splitDocuments.get(i);
 				log.info("Chunk {}: length={}, content={}",
 					i, chunk.getText().length(),

@@ -42,7 +42,7 @@ public class QuizChatClientConfig {
 		
 		// Chat options optimized for quiz generation
 		ChatOptions quizChatOptions = ChatOptions.builder()
-			.model("gpt-4")          // Fast and economical
+			.model("gpt-4o-mini")          // Fast and economical
 			.temperature(0.1)        // Very low for consistent JSON output
 			.maxTokens(2500)         // Control response token limit
 			.topP(0.9)               // More deterministic results
@@ -67,7 +67,7 @@ public class QuizChatClientConfig {
 		
 		// Very limited options for minimal token usage
 		ChatOptions fallbackOptions = ChatOptions.builder()
-			.model("gpt-3.5-turbo")
+			.model("gpt-4o-mini")
 			.temperature(0.5)        // Maximum deterministic
 			.maxTokens(1000)         // Very low limit
 			.topP(0.8)
@@ -99,7 +99,7 @@ public class QuizChatClientConfig {
 		
 		// Optimized options for content summarization
 		ChatOptions contentOptions = ChatOptions.builder()
-			.model("gpt-3.5-turbo")
+			.model("gpt-4o-mini")
 			.temperature(0.5)
 			.maxTokens(1500)  // Sufficient for summaries
 			.build();

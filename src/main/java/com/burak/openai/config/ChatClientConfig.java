@@ -21,7 +21,7 @@ public class ChatClientConfig {
 	
 	@Bean("chatClientHR")
 	public ChatClient chatClient(ChatClient.Builder chatClientBuilder) {
-		ChatOptions chatOptions = ChatOptions.builder().model("gpt-4.1-mini")
+		ChatOptions chatOptions = ChatOptions.builder().model("gpt-4o-mini")
 			.temperature(0.8).build();
 		
 		return chatClientBuilder

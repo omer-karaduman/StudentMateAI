@@ -107,7 +107,7 @@ public class FlashCardController {
 			FlashCardResponse flashCardResponse = chatClient.prompt()
 				.options(ChatOptions.builder()
 					.temperature(0.3)
-					.model("gpt-3.5-turbo")
+					.model("gpt-4o-mini")
 					.build())
 				.user(flashCardPrompt)
 				.call()

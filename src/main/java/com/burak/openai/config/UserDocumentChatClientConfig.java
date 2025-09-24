@@ -43,7 +43,7 @@ public class UserDocumentChatClientConfig {
 		
 		// Chat options for better quiz generation
 		ChatOptions chatOptions = ChatOptions.builder()
-			.model("gpt-4")  // GPT-4 kullan
+			.model("gpt-4o-mini")  // GPT-4o-mini kullan
 			.temperature(0.8)  // Düşük temperature ile daha tutarlı sonuçlar
 			.build();
 		
