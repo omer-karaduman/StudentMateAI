@@ -23,7 +23,7 @@ public class QuizChatClientConfig {
 	@Value("classpath:/promptTemplates/quizSystemPromptTemplate.st")
 	Resource quizSystemTemplate;
 	
-	// VectorStore'u autowire et (UserDocumentChatClientConfig'de tanımlı)
+	// Autowire VectorStore (defined in UserDocumentChatClientConfig)
 	@Autowired
 	private VectorStore vectorStore;
 	
@@ -34,22 +34,20 @@ public class QuizChatClientConfig {
 		var quizRAGAdvisor = RetrievalAugmentationAdvisor.builder()
 			.documentRetriever(UserDocumentRetriever.builder()
 				.vectorStore(vectorStore)
-				.topK(20)  // Quiz için daha fazla doküman
-				.similarityThreshold(0.5) //00.3  // Düşük threshold, daha
-				// fazla
-				// içerik
+				.topK(20)  // More documents for quiz generation
+				.similarityThreshold(0.5)  // Low threshold for more content
 				.build())
 			.documentPostProcessors(PIIMaskingDocumentPostProcessor.builder())
 			.build();
 		
-		// Quiz için optimize edilmiş chat options
+		// Chat options optimized for quiz generation
 		ChatOptions quizChatOptions = ChatOptions.builder()
-			.model("gpt-4")  // Hızlı ve ekonomik
-			.temperature(0.1)        // Tutarlı JSON output için çok düşük
-			.maxTokens(2500)         // Response token limitini kontrol et
-			.topP(0.9)               // Daha deterministik sonuçlar
-			.frequencyPenalty(0.0)   // Tekrar azaltma yok
-			.presencePenalty(0.0)    // Yeni konu teşviki yok
+			.model("gpt-4")          // Fast and economical
+			.temperature(0.1)        // Very low for consistent JSON output
+			.maxTokens(2500)         // Control response token limit
+			.topP(0.9)               // More deterministic results
+			.frequencyPenalty(0.0)   // No repetition reduction
+			.presencePenalty(0.0)    // No new topic encouragement
 			.build();
 		
 		return chatClientBuilder
@@ -60,18 +58,18 @@ public class QuizChatClientConfig {
 	}
 	
 	/**
-	 * Quiz fallback için minimal token kullanımlı client
+	 * Minimal token usage client for quiz fallback
 	 */
 	@Bean("quizFallbackChatClient")
 	public ChatClient quizFallbackChatClient(ChatClient.Builder chatClientBuilder) {
 		
-		// Sadece temel advisor
+		// Basic advisor only
 		
-		// Minimal token kullanımı için çok sınırlı options
+		// Very limited options for minimal token usage
 		ChatOptions fallbackOptions = ChatOptions.builder()
 			.model("gpt-3.5-turbo")
 			.temperature(0.5)        // Maximum deterministic
-			.maxTokens(10000)         // Çok düşük limit
+			.maxTokens(1000)         // Very low limit
 			.topP(0.8)
 			.build();
 		
@@ -85,25 +83,25 @@ public class QuizChatClientConfig {
 	}
 	
 	/**
-	 * Quiz içerik analizi için özel client (doküman özetleme)
+	 * Special client for quiz content analysis (document summarization)
 	 */
 	@Bean("quizContentAnalyzerClient")
 	public ChatClient quizContentAnalyzerClient(ChatClient.Builder chatClientBuilder) {
 		
-		// İçerik analizi için RAG advisor
+		// RAG advisor for content analysis
 		var contentAnalyzerRAGAdvisor = RetrievalAugmentationAdvisor.builder()
 			.documentRetriever(UserDocumentRetriever.builder()
 				.vectorStore(vectorStore)
-				.topK(15)  // Orta seviye doküman getirme
+				.topK(15)  // Moderate level document retrieval
 				.similarityThreshold(0.4)
 				.build())
 			.build();
 		
-		// İçerik özetleme için optimize options
+		// Optimized options for content summarization
 		ChatOptions contentOptions = ChatOptions.builder()
 			.model("gpt-3.5-turbo")
 			.temperature(0.5)
-			.maxTokens(1500)  // Özetler için yeterli
+			.maxTokens(1500)  // Sufficient for summaries
 			.build();
 		
 		return chatClientBuilder

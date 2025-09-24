@@ -50,27 +50,27 @@ public class QuizController {
 			// PHASE 1: Content Analysis with specialized client
 			System.out.println("Phase 1: Analyzing document content with quizContentAnalyzerClient...");
 			String documentContent = quizContentAnalyzerClient.prompt()
-				.user("Bu dokümandaki ana konuları, önemli kavramları, tanımları ve quiz sorusu olabilecek bilgileri özetle.")
+				.user("Summarize the main topics, important concepts, definitions and information that could be used for quiz questions from this document.")
 				.call()
 				.content();
 			
 			System.out.println("Document content length: " + documentContent.length());
 			System.out.println("First 300 chars: " + documentContent.substring(0, Math.min(300, documentContent.length())));
 			
-			// Eğer doküman içeriği bulunamadıysa
+			// If document content is not found or insufficient
 			if (documentContent.length() < 100 ||
-				documentContent.contains("Bu sorunun cevabı") ||
 				documentContent.contains("I don't know") ||
-				documentContent.toLowerCase().contains("bulunmuyor")) {
+				documentContent.toLowerCase().contains("not found") ||
+				documentContent.toLowerCase().contains("no information")) {
 				
 				System.out.println("ERROR: No valid document content found");
-				return ResponseEntity.ok("{\"error\": \"Doküman içeriği bulunamadı. Lütfen önce bir doküman yükleyin.\"}");
+				return ResponseEntity.ok("{\"error\": \"Document content not found. Please upload a document first.\"}");
 			}
 			
 			// PHASE 2: Quiz generation with specialized quiz client
 			System.out.println("Phase 2: Generating quiz with quizChatClient...");
 			
-			// Token optimizasyonu için content'i daha fazla kısalt
+			// Truncate content for token optimization
 			String truncatedContent = documentContent.length() > 800 ?
 				documentContent.substring(0, 800) + "..." : documentContent;
 			
@@ -180,7 +180,7 @@ public class QuizController {
 		System.out.println("Creating emergency fallback with " + questionCount + " questions");
 		
 		StringBuilder questions = new StringBuilder();
-		// BUG FIX: Math.min kaldırıldı - artık istenen sayıda soru oluşturacak
+		// Create the requested number of questions (no Math.min limit)
 		for (int i = 1; i <= questionCount; i++) {
 			if (i > 1) questions.append(",");
 			questions.append(String.format("""
@@ -224,7 +224,7 @@ public class QuizController {
 		return "{}";
 	}
 	
-	// Diğer endpoint'ler
+	// Legacy endpoints - redirect to main structured endpoint
 	@PostMapping("/generate-rag")
 	public ResponseEntity<String> generateQuizWithRAG(@RequestBody Map<String, Object> request) {
 		return generateStructuredQuiz(request);

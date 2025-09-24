@@ -76,19 +76,18 @@ public class DocumentService {
 				doc.getMetadata().put("contentType", file.getContentType());
 			});
 			
-			// İYİLEŞTİRİLMİŞ CHUNKING AYARLARI
+			// IMPROVED CHUNKING SETTINGS
 			TextSplitter textSplitter = TokenTextSplitter.builder()
-				.withChunkSize(1000)        // Daha büyük chunk'lar (200'den 1000'e)
-				     // Chunk'lar arası overlap ekle
-				.withMaxNumChunks(1000)     // Maksimum chunk sayısını artır
-				.withKeepSeparator(true)    // Ayırıcıları koru
+				.withChunkSize(1000)        // Larger chunks (increased from 200 to 1000)
+				.withMaxNumChunks(1000)     // Increase maximum chunk count
+				.withKeepSeparator(true)    // Keep separators
 				.build();
 			
 			List<Document> splitDocuments = textSplitter.split(documents);
 			
 			log.info("Text splitting resulted in {} chunks", splitDocuments.size());
 			
-			// Her chunk'u logla (debug için)
+			// Log each chunk (for debugging)
 			for (int i = 0; i < Math.min(5, splitDocuments.size()); i++) {
 				Document chunk = splitDocuments.get(i);
 				log.info("Chunk {}: length={}, content={}",

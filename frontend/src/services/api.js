@@ -41,76 +41,25 @@ export const chatService = {
         }
     },
 
-        // Ana quiz generation method - structured output kullanır
-    generateQuizRAG: async (username = 'burak', questionCount = 5, difficulty = 'orta') => {
+    // Main quiz generation method - supports both legacy params and custom settings
+    generateQuiz: async (username = 'burak', questionCountOrSettings = 5, difficulty = 'medium') => {
         try {
-            console.log('Calling structured quiz API with:', { username, questionCount, difficulty });
-
-            const response = await api.post('/quiz/generate-structured', {
-                username: username,
-                questionCount: questionCount,
-                difficulty: difficulty
-            });
-
-            console.log('Structured quiz API response:', response.data);
-            return response.data;
-        } catch (error) {
-            console.error('Structured quiz error:', error);
-            console.log('Falling back to regular quiz generation...');
+            let payload = { username };
             
-            // Fallback to regular quiz generation
-            const fallbackResponse = await api.post('/quiz/generate', {
-                username: username,
-                questionCount: questionCount,
-                difficulty: difficulty
-            });
+            // Check if first param is settings object or question count
+            if (typeof questionCountOrSettings === 'object' && questionCountOrSettings !== null) {
+                // New settings-based API
+                payload.quizSettings = questionCountOrSettings;
+                console.log('Calling structured quiz API with settings:', payload);
+            } else {
+                // Legacy parameter-based API
+                payload.questionCount = questionCountOrSettings;
+                payload.difficulty = difficulty;
+                console.log('Calling structured quiz API with legacy params:', payload);
+            }
 
-            console.log('Fallback quiz API response:', fallbackResponse.data);
-            return fallbackResponse.data;
-        }
-    },
-
-    // NEW: Quiz generation with custom settings
-    generateQuizRAGWithSettings: async (username = 'burak', quizSettings) => {
-        try {
-            console.log('Calling structured quiz API with settings:', { username, quizSettings });
-
-            const response = await api.post('/quiz/generate-structured', {
-                username: username,
-                quizSettings: quizSettings
-            });
-
-            console.log('Structured quiz API response:', response.data);
-            return response.data;
-        } catch (error) {
-            console.error('Structured quiz with settings error:', error);
-            console.log('Falling back to regular quiz generation...');
-            
-            // Fallback to regular quiz generation with settings
-            const fallbackResponse = await api.post('/quiz/generate', {
-                username: username,
-                questionCount: quizSettings.totalQuestions,
-                difficulty: quizSettings.difficulty
-            });
-
-            console.log('Fallback quiz API response:', fallbackResponse.data);
-            return fallbackResponse.data;
-        }
-    },
-
-    // Fallback method - aynı endpoint'i kullanır
-    generateQuiz: async (username = 'burak', questionCount = 5, difficulty = 'orta') => {
-        try {
-            console.log('Calling fallback quiz API with:', { username, questionCount, difficulty });
-
-            // generate-structured endpoint'i kullan (backend'de tüm endpoint'ler aynı method'a yönlendiriliyor)
-            const response = await api.post('/quiz/generate-structured', {
-                username: username,
-                questionCount: questionCount,
-                difficulty: difficulty
-            });
-
-            console.log('Fallback quiz API response:', response.data);
+            const response = await api.post('/quiz/generate-structured', payload);
+            console.log('Quiz API response:', response.data);
             return response.data;
         } catch (error) {
             console.error('Quiz generation error:', error);
@@ -118,7 +67,17 @@ export const chatService = {
         }
     },
 
-    // YENİ: Quiz değerlendirmesi
+    // Alias for backward compatibility
+    generateQuizRAG: async (username = 'burak', questionCount = 5, difficulty = 'medium') => {
+        return chatService.generateQuiz(username, questionCount, difficulty);
+    },
+
+    // Settings-based quiz generation (preferred method)
+    generateQuizWithSettings: async (username = 'burak', quizSettings) => {
+        return chatService.generateQuiz(username, quizSettings);
+    },
+
+    // Quiz evaluation
     evaluateQuiz: async (questions, answers, username = 'burak') => {
         try {
             console.log('Evaluating quiz with:', { questions: questions.length, answers });
@@ -137,7 +96,7 @@ export const chatService = {
         }
     },
 
-    // YENİ: Yazılı cevap değerlendirmesi
+    // Written answer evaluation
     evaluateWrittenAnswer: async (question, userAnswer, expectedAnswer, username = 'burak') => {
         try {
             console.log('Evaluating written answer:', { question, userAnswer, expectedAnswer });
@@ -157,7 +116,7 @@ export const chatService = {
         }
     },
 
-    // YENİ: Yanlış cevap analizi
+    // Mistake analysis
     analyzeMistakes: async (wrongAnswers, username = 'burak') => {
         try {
             console.log('Analyzing mistakes with:', { wrongAnswers: wrongAnswers.length });
@@ -192,11 +151,6 @@ export const chatService = {
             throw error;
         }
     }
-
-
-
-
-
 };
 
 export default api;

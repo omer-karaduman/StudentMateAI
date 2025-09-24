@@ -30,7 +30,7 @@ const QuizInterface = ({ document, onBack, onStartOver }) => {
         try {
             console.log('Starting quiz generation with settings:', quizSettings);
 
-            const response = await chatService.generateQuizRAGWithSettings('burak', quizSettings);
+            const response = await chatService.generateQuizWithSettings('burak', quizSettings);
             console.log('Raw API response:', response);
 
             try {
